@@ -56,7 +56,8 @@
 ### 核心功能
 
 - **截图**: 使用 Android 原生 `AccessibilityService.takeScreenshot()` API (Android 11+)
-- **OCR**: ML Kit 中文文字识别
+- **OCR**: **百度 OCR API** (默认，高精度) / ML Kit (备选，本地)
+- **发送者识别**: 气泡颜色分析 (绿色 = 我，白色 = 对方) + 位置判断
 - **滚动**: `GestureDescription.dispatchGesture()` 模拟手势滑动
 - **AI 分析**: 支持 Claude、OpenAI、Moonshot、DeepSeek、阿里、百度等多服务商
 
@@ -67,12 +68,11 @@ WeChatAIFilter/
 ├── service/
 │   ├── FloatingWindowService.kt          # 悬浮窗服务 + 采集循环 + 手势滚动
 │   ├── AccessibilityScreenshotHelper.kt  # 截图 + OCR + 发送者识别
-│   ├── WeChatAccessibilityService.kt     # 无障碍服务基类
-│   └── OcrCaptureService.kt              # 备用截图服务
+│   └── WeChatAccessibilityService.kt     # 无障碍服务基类
 ├── api/
+│   ├── OcrEngine.kt                      # OCR 引擎接口 + 百度/ML Kit 实现
 │   ├── AIApiService.kt                   # AI 服务商统一接口
-│   ├── AIAnalyzer.kt                     # AI 分析逻辑
-│   └── ClaudeApi.kt                      # Claude API 接口
+│   └── AIAnalyzer.kt                     # AI 分析逻辑
 ├── model/
 │   ├── Message.kt                        # 数据模型
 │   ├── AIProvider.kt                     # AI 服务商配置
@@ -81,8 +81,23 @@ WeChatAIFilter/
 │   ├── MainActivity.kt                   # 主界面
 │   └── MessageHistoryAdapter.kt          # 消息历史适配器
 └── util/
-    └── PreferenceManager.kt              # 本地存储
+    └── PreferenceManager.kt              # 本地存储 + OCR 配置
 ```
+
+### OCR 配置
+
+当前默认使用 **百度 OCR API** (高精度中文识别)：
+
+| OCR 引擎 | 类型 | 准确率 | 免费额度 | 配置要求 |
+|---------|------|--------|---------|---------|
+| 百度 OCR API | 云端 | 高 | 5万次/月 | API Key + Secret Key |
+| ML Kit | 本地 | 中 | 无限 | 无需配置 |
+
+**默认百度 API Key** (已配置):
+- API Key: `eZAR1KpMufxvxgfQv24wiC7P`
+- Secret Key: `2xHO4iGiCsxIkmD2jyH83PAPhLhDAqu2`
+
+如需切换 OCR 引擎，修改 `PreferenceManager.kt` 中的 `getOcrEngineType()` 默认值。
 
 ## 注意事项
 
@@ -100,7 +115,13 @@ WeChatAIFilter/
 
 ## 费用说明
 
-使用 Claude API 会产生费用，参考 Anthropic 官方定价。一般使用情况下，每月成本较低。
+| 服务 | 费用 | 免费额度 |
+|------|------|---------|
+| **Claude API** | 按 token 计费 | 新用户有试用额度 |
+| **百度 OCR API** | 按次计费 | 5万次/月免费 |
+| **ML Kit OCR** | 免费 | 无限 |
+
+一般使用情况下，百度 OCR 的免费额度足够使用。Claude API 费用取决于使用频率。
 
 ## 故障排查
 
@@ -117,6 +138,11 @@ WeChatAIFilter/
 ### 悬浮窗不显示
 - 检查悬浮窗权限是否已授予
 - 重启应用
+
+### 发送者识别不准确（对方/我判断错误）
+- 微信气泡颜色可能因主题/深色模式不同
+- 查看日志调试：`adb logcat -s AccessibilityScreenshot:D *:S`
+- 如需调整阈值，修改 `AccessibilityScreenshotHelper.kt` 中的颜色检测参数
 
 ## License
 

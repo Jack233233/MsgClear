@@ -301,7 +301,7 @@ class FloatingWindowService : Service() {
                     onSuccess = { bitmap ->
                         Log.d(TAG, "Screenshot success: ${bitmap.width}x${bitmap.height}")
                         // OCR recognition with sender identification
-                        messages = AccessibilityScreenshotHelper.recognizeTextWithSender(bitmap)
+                        messages = AccessibilityScreenshotHelper.recognizeTextWithSender(this@FloatingWindowService, bitmap)
                         Log.d(TAG, "OCR found ${messages.size} messages with sender info")
                         // Recycle bitmap to free memory immediately
                         bitmap.recycle()

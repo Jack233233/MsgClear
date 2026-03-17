@@ -1,6 +1,7 @@
 package com.example.wechataifilter.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -10,9 +11,9 @@ import android.os.Looper
 import android.util.Log
 import android.view.Display
 import androidx.annotation.RequiresApi
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.example.wechataifilter.api.OcrEngine
+import com.example.wechataifilter.api.OcrEngineFactory
+import com.example.wechataifilter.util.PreferenceManager
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.io.FileOutputStream
@@ -166,15 +167,65 @@ object AccessibilityScreenshotHelper {
 
     /**
      * 对 Bitmap 进行 OCR 识别，并判断发信人
-     * 通过分析文字所在位置的气泡颜色来判断
+     * 支持多种 OCR 引擎（ML Kit、百度、腾讯等）
+     *
+     * @param context 用于获取 OCR 引擎配置
+     * @param bitmap 要识别的图片
+     */
+    suspend fun recognizeTextWithSender(context: Context, bitmap: Bitmap): List<MessageInfo> {
+        return try {
+            val prefs = PreferenceManager(context)
+            val engineType = prefs.getOcrEngineType()
+
+            Log.d(TAG, "Using OCR engine: $engineType")
+
+            // 创建并初始化 OCR 引擎
+            val ocrEngine = OcrEngineFactory.create(context, engineType)
+
+            if (!ocrEngine.initialize()) {
+                Log.e(TAG, "Failed to initialize OCR engine: $engineType")
+                // 回退到 ML Kit（使用无 Context 版本）
+                return recognizeTextWithSender(bitmap)
+            }
+
+            // 使用选定的引擎进行识别
+            val results = ocrEngine.recognize(bitmap)
+            ocrEngine.release()
+
+            val screenWidth = bitmap.width
+
+            results
+                .filter { it.text.length >= 2 && it.text.length <= 200 }
+                .map { result ->
+                    Log.d(TAG, "Processing result: text='${result.text}', box=${result.boundingBox}")
+
+                    val isFromMe = if (result.boundingBox != null) {
+                        analyzeSenderByPosition(bitmap, result.boundingBox, screenWidth)
+                    } else {
+                        Log.w(TAG, "No boundingBox for text: ${result.text}")
+                        result.text.startsWith("我：") || result.text.startsWith("我 ")
+                    }
+
+                    MessageInfo(result.text, isFromMe, result.confidence)
+                        .also { Log.d(TAG, "Final: \"${result.text}\" -> isFromMe=$isFromMe") }
+                }
+
+        } catch (e: Exception) {
+            Log.e(TAG, "OCR exception", e)
+            emptyList()
+        }
+    }
+
+    /**
+     * 兼容旧版（不带 Context），默认使用 ML Kit
      */
     suspend fun recognizeTextWithSender(bitmap: Bitmap): List<MessageInfo> {
         return try {
-            val textRecognizer = TextRecognition.getClient(
-                ChineseTextRecognizerOptions.Builder().build()
+            val textRecognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+                com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build()
             )
 
-            val image = InputImage.fromBitmap(bitmap, 0)
+            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0)
 
             suspendCancellableCoroutine { continuation ->
                 textRecognizer.process(image)
@@ -184,20 +235,18 @@ object AccessibilityScreenshotHelper {
 
                         visionText.textBlocks
                             .flatMap { it.lines }
-                            .filter { it.text.length >= 2 && it.text.length <= 200 }
+                            .filter { line -> line.text.length >= 2 && line.text.length <= 200 }
                             .forEach { line ->
                                 val text = line.text
                                 val boundingBox = line.boundingBox
 
-                                // 判断发信人
                                 val isFromMe = if (boundingBox != null) {
                                     analyzeSenderByPosition(bitmap, boundingBox, screenWidth)
                                 } else {
-                                    // 无法判断时，根据文字内容特征推断（如"你"通常是我说的）
                                     text.startsWith("我：") || text.startsWith("我 ")
                                 }
 
-                                messages.add(MessageInfo(text, isFromMe))
+                                messages.add(MessageInfo(text, isFromMe, line.confidence))
                                 Log.d(TAG, "OCR: \"$text\" isFromMe=$isFromMe, box=$boundingBox")
                             }
 
@@ -223,19 +272,27 @@ object AccessibilityScreenshotHelper {
         val centerX = (boundingBox.left + boundingBox.right) / 2
         val isOnRightSide = centerX > screenWidth * 0.5
 
+        Log.d(TAG, " analyzeSender: box=$boundingBox, screenWidth=$screenWidth, centerX=$centerX, isOnRightSide=$isOnRightSide")
+
         // 采样气泡背景色
         val bgColor = sampleBackgroundColor(bitmap, boundingBox)
         val isGreen = isGreenBubbleColor(bgColor)
         val isWhite = isWhiteBubbleColor(bgColor)
 
-        Log.d(TAG, "Color analysis: centerX=$centerX, isRight=$isOnRightSide, " +
-                "color=#${String.format("%06X", bgColor)}, isGreen=$isGreen, isWhite=$isWhite")
+        Log.d(TAG, "Color analysis: color=#${String.format("%06X", bgColor)}, isGreen=$isGreen, isWhite=$isWhite")
 
         // 如果检测到绿色，肯定是"我"发的
-        if (isGreen) return true
+        if (isGreen) {
+            Log.d(TAG, "-> Detected GREEN bubble, isFromMe=true")
+            return true
+        }
         // 如果在右侧且不是白色（可能是绿色），也是我发的
-        if (isOnRightSide && !isWhite) return true
+        if (isOnRightSide && !isWhite) {
+            Log.d(TAG, "-> On right side and not white, isFromMe=true")
+            return true
+        }
         // 其他情况默认对方发的
+        Log.d(TAG, "-> Default to isFromMe=false")
         return false
     }
 
@@ -278,15 +335,22 @@ object AccessibilityScreenshotHelper {
 
     /**
      * 判断是否为微信绿色气泡颜色
-     * 微信绿色大致在 #95EC69 附近
+     * 微信绿色大致在 #95EC69 附近，但可能有变化
      */
     private fun isGreenBubbleColor(color: Int): Boolean {
         val r = android.graphics.Color.red(color)
         val g = android.graphics.Color.green(color)
         val b = android.graphics.Color.blue(color)
 
-        // 绿色分量明显大于红色和蓝色
-        return g > 180 && g > r + 20 && g > b + 20 && r > 100 && r < 180
+        // 放宽条件：绿色明显占优即可
+        // 微信绿色特征：G 明显大于 R 和 B，R 中等，B 较低
+        val isGreenDominant = g > r + 15 && g > b + 30
+        val hasModerateRed = r > 80 && r < 200  // 红色不能太高也不能太低
+        val hasLowBlue = b < 150
+
+        val result = isGreenDominant && hasModerateRed && hasLowBlue
+        Log.v(TAG, "isGreenCheck: RGB($r,$g,$b) -> isGreenDominant=$isGreenDominant, hasModerateRed=$hasModerateRed, hasLowBlue=$hasLowBlue, result=$result")
+        return result
     }
 
     /**
@@ -297,9 +361,13 @@ object AccessibilityScreenshotHelper {
         val g = android.graphics.Color.green(color)
         val b = android.graphics.Color.blue(color)
 
-        // 三色相近且都是高值（白色）或中值（灰色）
+        // 放宽白色检测：三色相近即可，不一定是纯白
         val maxDiff = maxOf(r, g, b) - minOf(r, g, b)
-        return maxDiff < 30 && r > 200  // 白色背景
+        val isLight = r > 180 && g > 180 && b > 180  // 浅色背景
+
+        val result = maxDiff < 40 && isLight
+        Log.v(TAG, "isWhiteCheck: RGB($r,$g,$b) maxDiff=$maxDiff -> $result")
+        return result
     }
 
     /**

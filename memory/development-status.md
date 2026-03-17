@@ -1,119 +1,135 @@
 # MsgClear 开发状态记录
 
-**最后更新**: 2026-03-17
-**当前分支**: main
-**状态**: 核心功能已实现并正常运行
-
----
-
-## 📋 文档索引
-
-| 文档 | 内容 |
-|------|------|
-| `CLAUDE.md` | 项目总体指南，构建命令，架构说明 |
-| `memory/development-status.md` | 本文件，开发状态记录 |
+**最后更新**: 2026-03-18
+**当前分支**: feature/paddle-ocr
+**状态**: 百度 OCR 集成完成，发送者识别调优中
 
 ---
 
 ## 已实现功能 ✅
 
 ### 1. 截图功能 ✅
-**实现方式**: Android 原生 `AccessibilityService.takeScreenshot()` API
+- **实现**: `AccessibilityService.takeScreenshot()` (Android 11+)
+- **状态**: 正常运行，绕过 FLAG_SECURE
 
-**关键代码**: `AccessibilityScreenshotHelper.kt`
+### 2. OCR 引擎 ✅
+**当前默认**: 百度 OCR API (高精度版)
+
+**支持的引擎**:
+| 引擎 | 状态 | 说明 |
+|------|------|------|
+| 百度 OCR API | ✅ 已实现 | 默认引擎，高精度中文识别 |
+| ML Kit | ✅ 已实现 | 本地引擎，无需联网 |
+| 腾讯 OCR | 📝 框架 | API 接口预留 |
+| 阿里 OCR | 📝 框架 | API 接口预留 |
+
+**百度 OCR 配置**:
+- API Key: `eZAR1KpMufxvxgfQv24wiC7P`
+- Secret Key: `2xHO4iGiCsxIkmD2jyH83PAPhLhDAqu2`
+- 免费额度: 5万次/月
+- API 文档: https://cloud.baidu.com/doc/OCR/index.html
+
+**关键代码**:
 ```kotlin
-@RequiresApi(Build.VERSION_CODES.R)
-private fun takeScreenshotNative(service: AccessibilityService, callback: ScreenshotCallback) {
-    service.takeScreenshot(
-        Display.DEFAULT_DISPLAY,
-        { r -> Thread(r).start() },
-        object : AccessibilityService.TakeScreenshotCallback {
-            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                val bitmap = Bitmap.wrapHardwareBuffer(
-                    screenshot.hardwareBuffer,
-                    screenshot.colorSpace
-                )?.copy(Bitmap.Config.ARGB_8888, false)
-                // ...
-            }
-        }
-    )
-}
-```
-
-**特点**:
-- 绕过 WeChat 的 FLAG_SECURE 保护
-- Android 11+ 支持
-- 直接返回 Bitmap，无需文件中转
-
-### 2. 手势滚动 ✅
-**实现方式**: `GestureDescription.dispatchGesture()`
-
-**关键代码**: `FloatingWindowService.kt`
-```kotlin
-private fun performScrollDown(): Boolean {
-    val path = Path().apply {
-        moveTo(startX, startY)  // 屏幕中下方
-        lineTo(endX, endY)      // 屏幕中上方
+// OcrEngine.kt - 百度 OCR 实现
+class BaiduOcrEngine(private val context: Context) : OcrEngine {
+    override suspend fun recognize(bitmap: Bitmap): List<OcrResult> {
+        // 1. 获取 Access Token
+        // 2. Bitmap 转 Base64
+        // 3. 调用百度 OCR API
+        // 4. 解析返回结果
     }
-    val gesture = GestureDescription.Builder()
-        .addStroke(GestureDescription.StrokeDescription(path, 0, 300))
-        .build()
-    return service.dispatchGesture(gesture, callback, null)
 }
 ```
 
-**参数**:
-- 起始位置: 屏幕宽度 50%, 高度 60%
-- 结束位置: 屏幕宽度 50%, 高度 40%
-- 滑动时长: 300ms
-- 滑动后等待: 1200ms (内容稳定时间)
-
-### 3. OCR 文字识别 ✅
-**实现方式**: ML Kit Chinese Text Recognition
-
-**功能**:
-- 中文文字识别
-- 返回文字位置信息 (bounding box)
-- 支持多行文字识别
-
-### 4. 发送者识别 ✅
-**实现方式**: 气泡颜色分析 + 位置判断
+### 3. 发送者识别 🔄
+**实现**: 颜色分析 + 位置判断
 
 **逻辑**:
-1. 采样文字后方背景色
-2. 检测绿色气泡 (微信绿色 #95EC69 范围) → "我"
-3. 检测白色/灰色气泡 → "对方"
-4. 位置辅助判断 (右侧 → "我")
+```kotlin
+// 绿色检测（我发送的消息）
+fun isGreenBubbleColor(color: Int): Boolean {
+    val isGreenDominant = g > r + 15 && g > b + 30
+    val hasModerateRed = r > 80 && r < 200
+    val hasLowBlue = b < 150
+    return isGreenDominant && hasModerateRed && hasLowBlue
+}
 
-### 5. 消息去重 ✅
-**实现方式**: 两级去重
+// 位置判断（右侧 = 我）
+val isOnRightSide = centerX > screenWidth * 0.5
+```
 
-- **精确匹配**: 完全相同的文字跳过
-- **相似度匹配**: Jaccard 相似度 > 70% 视为重复
+**调试日志**:
+```bash
+adb logcat -s AccessibilityScreenshot:D *:S
+# 查看 Color analysis 和 isFromMe 判断结果
+```
 
-### 6. AI 分析 ✅
-**支持服务商**:
-- Claude (Anthropic)
-- OpenAI
-- Moonshot (月之暗面)
-- DeepSeek
-- Ali Qianwen (阿里千问)
-- Baidu Wenxin (百度文心)
-- Custom (自定义 OpenAI 兼容接口)
+**状态**: 阈值已放宽，需要实际测试验证
+
+### 4. 自动滚动 ✅
+- **实现**: `GestureDescription.dispatchGesture()`
+- **参数**: 从屏幕 60% 位置滑到 40% 位置
+- **状态**: 正常运行
+
+### 5. AI 分析 ✅
+- 支持多服务商：Claude, OpenAI, Moonshot, DeepSeek, Ali, Baidu
+- 统一接口：`AIApiService.kt`
 
 ---
 
-## 当前状态总结
+## 当前问题 🔴
 
-| 功能 | 状态 | 说明 |
-|------|------|------|
-| 截图 | ✅ 正常 | AccessibilityService.takeScreenshot() |
-| 滚动 | ✅ 正常 | GestureDescription.dispatchGesture() |
-| OCR | ✅ 正常 | ML Kit Chinese OCR |
-| 发送者识别 | ✅ 正常 | 颜色分析 + 位置判断 |
-| 消息去重 | ✅ 正常 | Jaccard 相似度 |
-| AI 分析 | ✅ 正常 | 多服务商支持 |
-| 悬浮窗 | ✅ 正常 | 可拖动，点击触发 |
+### 发送者识别不准确
+**现象**: 对方/我的消息区分可能不准确
+
+**可能原因**:
+1. 微信气泡颜色范围变化（深色模式/浅色模式）
+2. 采样点位置可能采到文字而非背景
+3. 阈值设置需要针对实际截图调整
+
+**调试方法**:
+```bash
+adb logcat | grep -E "(Color analysis|isFromMe|isGreen|isWhite)"
+```
+
+**解决方案**:
+- 根据实际 RGB 值调整阈值
+- 或增加更多采样点提高准确率
+- 或添加用户手动校正功能
+
+---
+
+## 文件变更记录
+
+### 新增文件
+- `api/OcrEngine.kt` - OCR 引擎接口 + 百度/ML Kit 实现
+
+### 修改文件
+- `build.gradle.kts` - 添加 OkHttp 依赖
+- `service/AccessibilityScreenshotHelper.kt` - 集成 OCR 引擎 + 发送者识别
+- `service/FloatingWindowService.kt` - 传入 Context 给 OCR
+- `util/PreferenceManager.kt` - 添加 OCR 引擎配置 + 百度 API Key
+
+---
+
+## 下一步计划
+
+### 优先级1: 验证发送者识别
+1. 测试微信聊天截图
+2. 查看日志中的颜色值
+3. 根据实际值调整阈值
+
+### 优先级2: 添加 OCR 切换 UI
+在 MainActivity 添加：
+- OCR 引擎选择器（百度 / ML Kit）
+- API Key 输入框（当前已硬编码）
+- 测试 OCR 按钮
+
+### 优先级3: 优化百度 OCR
+- 实现 Token 缓存（避免每次请求都获取）
+- 添加重试机制
+- 处理网络错误
 
 ---
 
@@ -121,53 +137,22 @@ private fun performScrollDown(): Boolean {
 
 ```
 app/src/main/java/com/example/wechataifilter/
-├── service/
-│   ├── FloatingWindowService.kt          # 悬浮窗 + 采集循环 + 手势滚动
-│   ├── AccessibilityScreenshotHelper.kt  # 截图 + OCR + 发送者识别
-│   ├── WeChatAccessibilityService.kt     # 无障碍服务基类
-│   └── OcrCaptureService.kt              # (保留但未使用)
-├── api/
-│   └── AIApiService.kt                   # AI 服务商接口
-├── model/
-│   ├── Message.kt                        # 数据模型
-│   └── AIProvider.kt                     # 服务商配置
-└── ui/
-    └── MainActivity.kt                   # 主界面
+├── api/OcrEngine.kt:110                    # 百度 OCR 实现
+├── service/AccessibilityScreenshotHelper.kt:267   # 发送者识别
+└── util/PreferenceManager.kt:140           # API Key 配置
 ```
 
 ---
 
-## 调试技巧
+## 测试命令
 
-### 查看日志
 ```bash
-# 所有相关日志
-adb logcat -s FloatingWindow:D WeChatAccessibility:D *:S
+# 构建并安装
+./gradlew.bat :app:assembleDebug --no-daemon && adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-# 仅错误
-adb logcat -s FloatingWindow:E WeChatAccessibility:E *:S
+# 查看 OCR 日志
+adb logcat -s AccessibilityScreenshot:D *:S
+
+# 查看所有日志
+adb logcat -s AccessibilityScreenshot:D FloatingWindow:D *:S
 ```
-
-### 关键日志标签
-- `FloatingWindow`: 悬浮窗和采集流程
-- `WeChatAccessibility`: 无障碍服务
-- `AccessibilityScreenshot`: 截图和 OCR
-
----
-
-## 依赖版本
-
-```groovy
-// build.gradle.kts (app)
-implementation("com.google.mlkit:text-recognition-chinese:16.0.0")
-implementation("com.squareup.retrofit2:retrofit:2.9.0")
-implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
-```
-
----
-
-## 备注
-
-- 需要 Android 11+ 系统版本
-- 需要开启无障碍服务权限
-- 微信无需特殊处理，正常聊天界面即可识别
