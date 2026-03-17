@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string-array name="filter_levels">
+        <item>仅重要</item>
+        <item>重要和中等</item>
+        <item>全部显示</item>
+    </string-array>
+
+    <string-array name="filter_levels_values">
+        <item>HIGH</item>
+        <item>MEDIUM</item>
+        <item>LOW</item>
+    </string-array>
+
+</resources>

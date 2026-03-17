@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme - Material 3 Dark Theme -->
+    <style name="Theme.MsgClear" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Primary brand color -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+        <item name="colorSecondary">@color/colorSecondary</item>
+
+        <!-- Background colors -->
+        <item name="android:colorBackground">@color/background</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorSurfaceVariant">@color/surfaceVariant</item>
+
+        <!-- Text colors -->
+        <item name="android:textColorPrimary">@color/textPrimary</item>
+        <item name="android:textColorSecondary">@color/textSecondary</item>
+
+        <!-- Status bar -->
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+
+        <!-- Material 3 specific -->
+        <item name="colorPrimaryContainer">@color/colorPrimaryDark</item>
+        <item name="colorOnPrimaryContainer">@color/textPrimary</item>
+        <item name="colorSecondaryContainer">@color/surfaceVariant</item>
+        <item name="colorOnSecondaryContainer">@color/textPrimary</item>
+
+        <!-- Card style -->
+        <item name="materialCardViewStyle">@style/Widget.MsgClear.CardView</item>
+
+        <!-- Button styles -->
+        <item name="materialButtonStyle">@style/Widget.MsgClear.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.MsgClear.Button.Outlined</item>
+
+        <!-- Text Input -->
+        <item name="textInputStyle">@style/Widget.MsgClear.TextInput</item>
+    </style>
+
+    <!-- Card View Style -->
+    <style name="Widget.MsgClear.CardView" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardBackgroundColor">@color/card_background</item>
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/border</item>
+    </style>
+
+    <!-- Button Styles -->
+    <style name="Widget.MsgClear.Button" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/colorPrimary</item>
+        <item name="android:textColor">@color/textPrimary</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+
+    <style name="Widget.MsgClear.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="strokeColor">@color/border</item>
+        <item name="android:textColor">@color/textSecondary</item>
+        <item name="cornerRadius">12dp</item>
+    </style>
+
+    <style name="Widget.MsgClear.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">@color/colorPrimaryLight</item>
+    </style>
+
+    <!-- Text Input Style -->
+    <style name="Widget.MsgClear.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/border</item>
+        <item name="boxBackgroundColor">@color/surfaceVariant</item>
+        <item name="hintTextColor">@color/textTertiary</item>
+        <item name="android:textColorHint">@color/textTertiary</item>
+    </style>
+
+    <!-- Chip Style -->
+    <style name="Widget.MsgClear.Chip" parent="Widget.Material3.Chip.Assist">
+        <item name="chipBackgroundColor">@color/surfaceVariant</item>
+        <item name="android:textColor">@color/textPrimary</item>
+    </style>
+
+    <style name="Theme.MsgClear.AppBarOverlay" parent="ThemeOverlay.Material3.Dark" />
+    <style name="Theme.MsgClear.PopupOverlay" parent="ThemeOverlay.Material3.Dark" />
+
+</resources>

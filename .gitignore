@@ -1,0 +1,68 @@
+# Gradle files
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# OS-specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Log files
+*.log
+
+# Android Studio captures folder
+captures/
+
+# Keystore files (do not commit your release keystore!)
+*.jks
+*.keystore
+
+# Google Services (e.g. APIs or Firebase)
+google-services.json
+
+# Version control
+*.orig
+
+# Kotlin
+.kotlin/
+
+# Android Profiling
+*.hprof
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*~
+
+# APK files (build outputs)
+*.apk
+*.aab
+output-metadata.json
+
+# Test outputs
+/test-results/
+/reports/
+
+# Local-only documentation that might contain sensitive info
+memory/backup/

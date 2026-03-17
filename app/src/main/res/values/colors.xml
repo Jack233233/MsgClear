@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary Brand Colors - Modern Purple/Blue Gradient Theme -->
+    <color name="colorPrimary">#6366F1</color>
+    <color name="colorPrimaryDark">#4F46E5</color>
+    <color name="colorPrimaryLight">#818CF8</color>
+    <color name="colorAccent">#EC4899</color>
+    <color name="colorSecondary">#10B981</color>
+
+    <!-- Background Colors -->
+    <color name="background">#0F172A</color>
+    <color name="surface">#1E293B</color>
+    <color name="surfaceVariant">#334155</color>
+    <color name="surfaceElevated">#334155</color>
+
+    <!-- Text Colors -->
+    <color name="textPrimary">#F1F5F9</color>
+    <color name="textSecondary">#94A3B8</color>
+    <color name="textTertiary">#64748B</color>
+
+    <!-- Value Level Colors - Modern Gradient Ready -->
+    <color name="value_high">#EF4444</color>
+    <color name="value_high_light">#FEE2E2</color>
+    <color name="value_medium">#F59E0B</color>
+    <color name="value_medium_light">#FEF3C7</color>
+    <color name="value_low">#10B981</color>
+    <color name="value_low_light">#D1FAE5</color>
+
+    <!-- Category Colors -->
+    <color name="category_work">#3B82F6</color>
+    <color name="category_meeting">#8B5CF6</color>
+    <color name="category_question">#F97316</color>
+    <color name="category_social">#14B8A6</color>
+
+    <!-- Status Colors -->
+    <color name="status_active">#10B981</color>
+    <color name="status_inactive">#64748B</color>
+    <color name="status_pending">#F59E0B</color>
+
+    <!-- Divider & Border -->
+    <color name="divider">#334155</color>
+    <color name="border">#475569</color>
+
+    <!-- Card Backgrounds with Opacity -->
+    <color name="card_background">#1E293B</color>
+    <color name="card_highlight">#334155</color>
+
+</resources>
